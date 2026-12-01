@@ -1,4 +1,4 @@
-name: Deploy GitHub Pages
+name: Materializar PDFs
 
 on:
   push:
@@ -6,36 +6,25 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
-  group: pages
+  group: materializar-pdfs
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  materializar:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Prepare site files
+      - uses: actions/checkout@v4
+      - name: Decodificar PDFs e limpar pacotes de texto
         run: |
-          mkdir -p _site
-          cp index.html .nojekyll _site/
-          if [ -d pdfs ]; then
-            cp -r pdfs _site/
-          fi
           python3 << 'PY'
           from pathlib import Path
-          import base64, re, sys
+          import base64, re
 
           def write_pdf(rel, b64text):
-              out = Path('_site/pdfs') / rel
+              out = Path('pdfs') / rel
               out.parent.mkdir(parents=True, exist_ok=True)
               out.write_bytes(base64.b64decode(re.sub(r'\s+', '', b64text)))
               print(f'decoded {out} ({out.stat().st_size} bytes)')
@@ -43,7 +32,7 @@ jobs:
           b64_root = Path('pdfs-b64')
           if b64_root.exists():
               for f in b64_root.rglob('*.pdf.b64'):
-                  rel = str(f.relative_to(b64_root))[:-4]  # drop .b64
+                  rel = str(f.relative_to(b64_root))[:-4]
                   write_pdf(rel, f.read_text())
 
           packs = Path('packs')
@@ -56,23 +45,30 @@ jobs:
                       rel = rel.strip()
                       if rel.startswith('APPEND '):
                           rel = rel[len('APPEND '):]
-                          out = Path('_site/pdfs') / rel
-                          extra = __import__('base64').b64decode(__import__('re').sub(r'\s+', '', content))
+                          out = Path('pdfs') / rel
+                          extra = base64.b64decode(re.sub(r'\s+', '', content))
                           out.parent.mkdir(parents=True, exist_ok=True)
                           with out.open('ab') as fh:
                               fh.write(extra)
                           print(f'appended {out} (now {out.stat().st_size} bytes)')
                       else:
                           write_pdf(rel, content)
+
+          n = len(list(Path('pdfs').rglob('*.pdf'))) if Path('pdfs').exists() else 0
+          print(f'TOTAL_PDFS {n}')
+          if n < 90:
+              raise SystemExit(f'esperados cerca de 97 PDFs, encontrados {n}')
           PY
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          # Keep .nojekyll at the repo root
+          : > .nojekyll
+      - name: Publicar PDFs na branch main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pdfs .nojekyll
+          if git diff --staged --quiet; then
+            echo "Nada novo para commitar em pdfs/"
+          else
+            git commit -m "Adiciona os PDFs binários na pasta pdfs e garante o arquivo .nojekyll"
+            git push
+          fi
