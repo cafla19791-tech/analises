@@ -25,9 +25,19 @@ jobs:
         uses: actions/checkout@v4
       - name: Prepare site files
         run: |
-          mkdir _site
+          mkdir -p _site
           cp index.html .nojekyll _site/
-          cp -r pdfs _site/
+          if [ -d pdfs ]; then
+            cp -r pdfs _site/
+          fi
+          if [ -d pdfs-b64 ]; then
+            find pdfs-b64 -type f -name '*.pdf.b64' | while read -r f; do
+              rel="${f#pdfs-b64/}"
+              out="_site/pdfs/${rel%.b64}"
+              mkdir -p "$(dirname "$out")"
+              base64 -d "$f" > "$out"
+            done
+          fi
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
