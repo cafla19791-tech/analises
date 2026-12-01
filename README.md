@@ -1,5 +1,7 @@
 # Análises em PDF
 
-A lista completa dos documentos, com título, data e o link direto de cada PDF, está em [LISTA.md](LISTA.md).
+Site público com documentos em PDF de análises sobre eleições, economia e finanças.
 
-Essa lista não é publicada no site. Os PDFs continuam acessíveis apenas por link direto.
+A página é publicada pelo GitHub Pages a partir da branch `main`, na raiz do repositório.
+
+O perfil no X associado a estas análises é [@CarlosFerrac](https://x.com/CarlosFerrac).
